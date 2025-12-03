@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MIV-Bot: Rota da Segurança</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      @import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@300..700&display=swap");
+
+      /* Estilos base do jogo para replicar o visual cartoon */
+      body {
+        font-family: "Fredoka", sans-serif;
+        background: linear-gradient(
+          135deg,
+          #87ceeb 0%,
+          #aec6e6 100%
+        ); /* Céu claro/alerta */
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 20px;
+      }
+
+      #game-container {
+        width: 100%;
+        max-width: 1000px;
+        background: #f7f7f7;
+        border-radius: 30px;
+        box-shadow: 0 15px 30px rgba(0, 0, 0, 0.3), 0 0 0 10px #7b9cce;
+        padding: 30px;
+        position: relative;
+        min-height: 600px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .game-title {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: #3b5998; /* Azul MIVA */
+        text-shadow: 2px 2px 0 #ffd700; /* Borda amarela */
+        margin-bottom: 20px;
+        text-align: center;
+      }
+
+      /* Estilo do MIV-Bot e balão de fala */
+      .miv-bot-area {
+        position: absolute;
+        bottom: 20px;
+        right: 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        z-index: 10;
+      }
+
+      .miv-bot-speech {
+        background: white;
+        border: 4px solid #3b5998;
+        border-radius: 20px;
+        padding: 15px;
+        margin-bottom: 10px;
+        position: relative;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        max-width: 300px;
+        text-align: center;
+        font-weight: 500;
+      }
+
+      .miv-bot-speech::after {
+        content: "";
+        position: absolute;
+        bottom: -20px;
+        right: 50px;
+        width: 0;
+        height: 0;
+        border-left: 10px solid transparent;
+        border-right: 10px solid transparent;
+        border-top: 20px solid #3b5998;
+      }
+
+      .miv-bot-speech::before {
+        content: "";
+        position: absolute;
+        bottom: -16px;
+        right: 50px;
+        width: 0;
+        height: 0;
+        border-left: 8px solid transparent;
+        border-right: 8px solid transparent;
+        border-top: 16px solid white;
+      }
+
+      .miv-bot-img {
+        width: 120px;
+        height: auto;
+        border-radius: 50%;
+        background: #3b5998;
+        box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4);
+      }
+
+      /* Estilo para Botões e Elementos Interativos (Portais/Fases) */
+      .game-button {
+        padding: 12px 25px;
+        border-radius: 15px;
+        font-weight: 700;
+        text-transform: uppercase;
+        box-shadow: 0 5px #ff8c00;
+        transition: all 0.1s ease;
+        cursor: pointer;
+        border: none;
+        background: #ffa500; /* Laranja Primário */
+        color: white;
+        font-size: 1.1rem;
+      }
+
+      .game-button:hover:not(:disabled) {
+        transform: translateY(1px);
+        box-shadow: 0 4px #ff8c00;
+        opacity: 0.9;
+      }
+
+      .game-button:active:not(:disabled) {
+        transform: translateY(5px);
+        box-shadow: 0 2px #ff8c00;
+      }
+
+      .game-button:disabled {
+        background: #ccc;
+        box-shadow: 0 5px #999;
+        cursor: not-allowed;
+      }
+
+      .portal,
+      .phase-island {
+        width: 200px;
+        height: 200px;
+        background: #e0f2f1;
+        border-radius: 50%;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 10px;
+        margin: 15px;
+        box-shadow: 0 10px 0 #b2dfdb, 0 15px 25px rgba(0, 0, 0, 0.4); /* Efeito Flutuante */
+        transition: transform 0.3s, box-shadow 0.3s, opacity 0.3s;
+      }
+
+      .portal:hover:not(.locked),
+      .phase-island:hover:not(.locked) {
+        transform: translateY(-5px) scale(1.05);
+        box-shadow: 0 15px 0 #b2dfdb, 0 20px 35px rgba(0, 0, 0, 0.5);
+        cursor: pointer;
+      }
+
+      .portal.locked,
+      .phase-island.locked {
+        opacity: 0.5;
+        filter: grayscale(80%);
+        cursor: not-allowed;
+        box-shadow: 0 8px 0 #9e9e9e, 0 10px 15px rgba(0, 0, 0, 0.2);
+        background: #cfd8dc;
+      }
+
+      .card {
+        background: white;
+        border-radius: 15px;
+        padding: 15px;
+        box-shadow: 0 5px #ddd;
+        transition: all 0.2s;
+        cursor: pointer;
+        border: 3px solid #ccc;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        font-weight: 600;
+        user-select: none;
+      }
+
+      .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 7px #ccc;
+      }
+
+      .card.correct {
+        border-color: #4caf50; /* Verde */
+        background-color: #e8f5e9;
+        box-shadow: 0 5px #4caf50;
+        pointer-events: none;
+      }
+
+      .card.wrong {
+        border-color: #f44336; /* Vermelho */
+        animation: shake 0.5s;
+      }
+
+      .card.selected {
+        border-color: #2196f3; /* Azul Seleção */
+        background-color: #e3f2fd;
+      }
+
+      .backpack-slot {
+        width: 70px;
+        height: 70px;
+        border: 3px dashed #ffd700;
+        border-radius: 10px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background-color: #fce4ec;
+        margin: 5px;
+      }
+
+      .backpack-slot.filled {
+        border: 3px solid #4caf50;
+        background-color: #e8f5e9;
+        font-size: 0.75rem;
+        color: #333;
+        font-weight: 700;
+      }
+
+      .timer-box {
+        background: #f44336;
+        color: white;
+        padding: 10px 20px;
+        border-radius: 15px;
+        font-size: 1.5rem;
+        font-weight: 700;
+        box-shadow: 0 4px #d32f2f;
+        animation: pulse 1s infinite alternate;
+      }
+
+      @keyframes pulse {
+        from {
+          transform: scale(1);
+        }
+        to {
+          transform: scale(1.05);
+        }
+      }
+
+      @keyframes shake {
+        0%,
+        100% {
+          transform: translateX(0);
+        }
+        20%,
+        60% {
+          transform: translateX(-5px);
+        }
+        40%,
+        80% {
+          transform: translateX(5px);
+        }
+      }
+
+      /* Classes de layout para as fases */
+      .grid-4 {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 15px;
+      }
+      .grid-6 {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+      }
+
+      @media (min-width: 768px) {
+        .grid-4 {
+          grid-template-columns: repeat(4, 1fr);
+        }
+        .grid-6 {
+          grid-template-columns: repeat(6, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body id="game-body">
+    <div id="game-container">
+      <!-- Conteúdo do jogo será renderizado aqui -->
+      <div id="game-content" class="w-full"></div>
+
+      <!-- Área do MIV-Bot (Posicionado absolutamente) -->
+      <div class="miv-bot-area hidden md:flex" id="miv-bot-speech-area">
+        <div class="miv-bot-speech" id="miv-bot-text"></div>
+        <!-- SVG Simples do MIV-Bot (Amarelo/Azul) -->
+        <svg
+          id="miv-bot-display"
+          class="miv-bot-img"
+          viewBox="0 0 100 100"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle cx="50" cy="50" r="45" fill="#3b5998" />
+          <circle cx="50" cy="35" r="28" fill="#FFD700" />
+          <rect x="30" y="55" width="40" height="30" rx="5" fill="#FFD700" />
+          <circle cx="38" cy="30" r="5" fill="#00BFFF" />
+          <circle cx="62" cy="30" r="5" fill="#00BFFF" />
+          <rect x="25" y="60" width="10" height="15" rx="2" fill="#3b5998" />
+          <rect x="65" y="60" width="10" height="15" rx="2" fill="#3b5998" />
+          <text
+            x="50"
+            y="80"
+            text-anchor="middle"
+            fill="#3b5998"
+            font-size="20"
+          >
+            🤖
+          </text>
+        </svg>
+      </div>
+    </div>
+
+    <script>
+      // Variáveis globais do jogo
+      let gameState = {
+        currentScreen: "main_map",
+        progress: {
+          phase1: false,
+          phase2: false,
+          phase3: false,
+        },
+        currentQuiz: {
+          correctCount: 0,
+          totalQuestions: 0,
+          selected: new Set(),
+        },
+        backpack: [], // Para Fase 2 S1
+        sequence: [], // Para Fase 3 S1
+        timer: null,
+        timeRemaining: 0,
+        score: 0, // Pontuação geral para feedback
+      };
+
+      const MIV_BOT_DIALOGS = {
+        main_map:
+          "Olá! Eu sou a MIV-Bot! Vou te ensinar os PRIMEIROS PASSOS para se proteger de enchentes. Vamos juntos nessa missão?",
+        main_map_locked:
+          "Apenas o Portal Primeiros Passos está desbloqueado. Complete a missão para liberar o restante do universo MIVA!",
+        phase_map:
+          "Três missões críticas para a sua segurança! Conclua a missão atual para liberar a próxima.",
+        phase_map_start:
+          "O MIV-Bot só pode liberar a Fase 2 depois que você dominar a Fase 1. Toque na Estação “O AVISO” para começar.",
+        phase_locked: (targetPhase) =>
+          `Ops! É preciso completar a fase ${targetPhase - 1} primeiro.`,
+
+        // Fase 1
+        f1s1_start:
+          "Vamos começar! Você sabe o que é um evento climático SEVERO?",
+        f1s1_wrong: "Ops! Esse não é tão perigoso. Tente de novo!",
+        f1s1_correct:
+          "Isso aí! Chuvas fortes que fazem rios subirem rápido SÃO eventos severos! 🌟",
+        f1s2_start:
+          "Quais destes são sinais para você começar a agir IMEDIATAMENTE?",
+        f1_complete:
+          "Fase 1 completa! Você ganhou o Selo de Preparação. MIV-PRO ativado!",
+
+        // Fase 2
+        f2s1_start:
+          "Rápido! Você só tem espaço para 8 itens! Arraste (clique) os MAIS IMPORTANTES!",
+        f2s1_wrong_item: "Hmm, isso não é essencial agora!",
+        f2s1_perfect: "Kit PERFEITO! Você está preparado!",
+        f2s1_almost: "Quase lá! Veja o que faltou...",
+        f2s1_fail: "Ops! Esses itens não vão te ajudar muito. Tenta de novo!",
+        f2s2_start:
+          "Por que é importante desligar a energia elétrica ANTES da enchente?",
+        f2s2_wrong:
+          "Não é por isso... pensa no perigo da água com eletricidade!",
+        f2s2_correct:
+          "Água + eletricidade = PERIGO MORTAL! Sempre desligue a chave geral! ⚡",
+        f2_complete:
+          "Fase 2 concluída! Casa segura, Família protegida. Selo de Ação conquistado!",
+
+        // Fase 3
+        f3s1_start: "Organize-se! A ordem certa salva tempo e vidas!",
+        f3s1_correct:
+          "Sequência PERFEITA! A organização é essencial para a Rota de Fuga.",
+        f3s1_wrong:
+          "Por pouco! A ordem correta é: Avisar família -> Pegar kit -> Subir objetos -> Monitorar infos -> Estar pronto para sair.",
+        f3s2_start:
+          "A ÁGUA ESTÁ SUBINDO RÁPIDO! Você só tem tempo para UMA coisa! ESCOLHA!",
+        f3s2_correct:
+          "DECISÃO PERFEITA! Objetos podem ser substituídos, sua VIDA não!",
+        f3s2_wrong: "Por pouco! Lembre-se: VIDA em primeiro lugar, SEMPRE!",
+        f3s2_timeout:
+          "O tempo acabou! Numa emergência, a hesitação pode custar caro. Vamos tentar de novo!",
+        f3_complete:
+          "Fase 3 e a Rota da Segurança concluída! Você é um MIVA-PRO!",
+
+        final_result:
+          "Parabéns, Agente MIVA PRO! Você dominou todos os Primeiros Passos e está pronto para proteger você e sua família. Sua preparação é nosso maior legado!",
+      };
+
+      const PHASE_DATA = {
+        f1s1_cards: [
+          {
+            id: "a",
+            text: "Chuva fraquinha, pessoas andando normal",
+            correct: false,
+            icon: "🌧️",
+          },
+          {
+            id: "b",
+            text: "Chuva fortíssima, raios, rio transbordando",
+            correct: true,
+            icon: "⛈️",
+          },
+          {
+            id: "c",
+            text: "Céu nublado, mas sem chuva",
+            correct: false,
+            icon: "🌥️",
+          },
+          { id: "d", text: "Garoa leve de manhã", correct: false, icon: "🌦️" },
+        ],
+        f1s2_cards: [
+          {
+            id: "1",
+            text: "Previsão de chuva forte",
+            correct: true,
+            icon: "📰",
+          },
+          {
+            id: "2",
+            text: "Alerta da Defesa Civil no celular",
+            correct: true,
+            icon: "📱",
+          },
+          { id: "3", text: "Rio subindo", correct: true, icon: "🌊" },
+          { id: "4", text: "Fez sol o dia todo", correct: false, icon: "☀️" },
+          {
+            id: "5",
+            text: "Vizinhos se preparando",
+            correct: true,
+            icon: "🤝",
+          },
+          { id: "6", text: "Sirene tocou", correct: true, icon: "📢" },
+        ],
+        f2s1_items: [
+          { id: 1, text: "Garrafas de água", essential: true, icon: "💧" },
+          { id: 2, text: "Lanterna", essential: true, icon: "🔦" },
+          {
+            id: 3,
+            text: "Documentos em saco plástico",
+            essential: true,
+            icon: "📜",
+          },
+          { id: 4, text: "Remédios", essential: true, icon: "💊" },
+          { id: 5, text: "Celular + carregador", essential: true, icon: "🔋" },
+          { id: 6, text: "Roupa extra", essential: true, icon: "👕" },
+          { id: 7, text: "Biscoitos/alimentos", essential: true, icon: "🍪" },
+          {
+            id: 8,
+            text: "Kit primeiros socorros",
+            essential: true,
+            icon: "🩹",
+          },
+          { id: 9, text: "TV", essential: false, icon: "📺" },
+          { id: 10, text: "Videogame", essential: false, icon: "🎮" },
+          {
+            id: 11,
+            text: "Urso de pelúcia grande",
+            essential: false,
+            icon: "🧸",
+          },
+          { id: 12, text: "Pilha de livros", essential: false, icon: "📚" },
+          { id: 13, text: "5 pares de tênis", essential: false, icon: "👟" },
+        ],
+        f2s2_options: [
+          { id: "a", text: "Para economizar luz", correct: false },
+          { id: "b", text: "Evitar curto e choque elétrico", correct: true },
+          { id: "c", text: "Porque o relógio não pode molhar", correct: false },
+        ],
+        f3s1_sequence: [
+          { id: 1, text: "Avisar toda a família" },
+          { id: 2, text: "Pegar o kit de emergência" },
+          { id: 3, text: "Subir objetos importantes" },
+          { id: 4, text: "Monitorar informações" },
+          { id: 5, text: "Estar pronto para sair" },
+        ],
+        f3s2_options: [
+          { id: "a", text: "Salvar meu videogame!", correct: false },
+          { id: "b", text: "PEGAR KIT E SAIR!", correct: true },
+          { id: "c", text: "Tentar salvar móveis!", correct: false },
+        ],
+      };
+
+      // --- Funções de Utilidade e Interface ---
+
+      function updateMivBotSpeech(text) {
+        const botTextElement = document.getElementById("miv-bot-text");
+        if (botTextElement) {
+          botTextElement.innerHTML = text;
+        }
+      }
+
+      function setScreen(screenName, botMessageKey) {
+        gameState.currentScreen = screenName;
+        clearTimeout(gameState.timer); // Limpa qualquer timer ativo ao mudar de tela
+        renderGame();
+        if (botMessageKey) {
+          updateMivBotSpeech(botMessageKey);
+        }
+      }
+
+      function resetQuizState() {
+        gameState.currentQuiz.correctCount = 0;
+        gameState.currentQuiz.totalQuestions = 0;
+        gameState.currentQuiz.selected = new Set();
+      }
+
+      // --- Funções de Renderização de Telas ---
+
+      function renderMainMap() {
+        const content = document.getElementById("game-content");
+        content.innerHTML = `
+                <h1 class="game-title">MIV-Bot: Rota da Segurança</h1>
+                <div class="flex flex-col md:flex-row justify-center items-center gap-6 mt-8">
+                    <!-- Portal 1: Primeiros Passos -->
+                    <div id="portal-1" class="portal bg-yellow-400 border-4 border-yellow-600 shadow-xl cursor-pointer hover:bg-yellow-500" onclick="setScreen('phase_map', MIV_BOT_DIALOGS.phase_map)">
+                        <span class="text-6xl mb-2">🎒</span>
+                        <h2 class="text-xl font-bold text-gray-800">Primeiros Passos</h2>
+                        <div class="bg-red-500 text-white font-bold p-1 px-3 rounded-full mt-2 animate-bounce">DESBLOQUEADO</div>
+                    </div>
+
+                    <!-- Portal 2: Definição de Papéis (Bloqueado) -->
+                    <div class="portal locked" title="Bloqueado">
+                        <span class="text-6xl mb-2">🚨</span>
+                        <h2 class="text-xl font-bold text-gray-600">Definição de Papéis</h2>
+                        <div class="bg-gray-700 text-white font-bold p-1 px-3 rounded-full mt-2">BLOQUEADO</div>
+                    </div>
+
+                    <!-- Portal 3: Saúde Física e Psicológica (Bloqueado) -->
+                    <div class="portal locked" title="Bloqueado">
+                        <span class="text-6xl mb-2">❤️‍🩹</span>
+                        <h2 class="text-xl font-bold text-gray-600">Saúde Física e Psicológica</h2>
+                        <div class="bg-gray-700 text-white font-bold p-1 px-3 rounded-full mt-2">BLOQUEADO</div>
+                    </div>
+
+                    <!-- Portal 4: Comunicação (Bloqueado) -->
+                    <div class="portal locked" title="Bloqueado">
+                        <span class="text-6xl mb-2">📣</span>
+                        <h2 class="text-xl font-bold text-gray-600">Comunicação</h2>
+                        <div class="bg-gray-700 text-white font-bold p-1 px-3 rounded-full mt-2">BLOQUEADO</div>
+                    </div>
+                </div>
+            `;
+        updateMivBotSpeech(
+          MIV_BOT_DIALOGS.main_map +
+            "<br><br>" +
+            MIV_BOT_DIALOGS.main_map_locked
+        );
+      }
+
+      function renderPhaseMap() {
+        const content = document.getElementById("game-content");
+        const p1Locked = gameState.progress.phase1 ? "" : "locked";
+        const p2Locked = gameState.progress.phase2 ? "" : "locked";
+
+        content.innerHTML = `
+                <h1 class="game-title">Universo: Primeiros Passos</h1>
+                <div class="flex justify-center items-center w-full my-8">
+                    <!-- Caminho lúdico (simulado com linhas e disposição) -->
+                    <div class="flex flex-wrap justify-center gap-x-12 gap-y-8 relative">
+                        
+                        <!-- Fase 1: O Aviso (Sinais) -->
+                        <div id="phase-1" class="phase-island bg-green-400 border-4 border-green-600 ${
+                          gameState.progress.phase1 ? "bg-green-600" : ""
+                        }" 
+                            onclick="setScreen('phase1_s1', MIV_BOT_DIALOGS.f1s1_start)">
+                            <span class="text-6xl mb-2">🚨</span>
+                            <h2 class="text-xl font-bold text-gray-800">1. O Aviso</h2>
+                            ${
+                              gameState.progress.phase1
+                                ? '<div class="bg-blue-500 text-white font-bold p-1 px-3 rounded-full mt-2">CONCLUÍDA ✅</div>'
+                                : '<div class="bg-red-500 text-white font-bold p-1 px-3 rounded-full mt-2 animate-pulse">COMEÇAR</div>'
+                            }
+                        </div>
+
+                        <!-- Fase 2: A Casa Segura (Ações e Proteção) -->
+                        <div id="phase-2" class="phase-island bg-blue-300 border-4 border-blue-500 ${
+                          !gameState.progress.phase1
+                            ? "locked"
+                            : "cursor-pointer hover:bg-blue-400"
+                        }"
+                            onclick="${
+                              gameState.progress.phase1
+                                ? "setScreen('phase2_s1', MIV_BOT_DIALOGS.f2s1_start)"
+                                : `updateMivBotSpeech(MIV_BOT_DIALOGS.phase_locked(2))`
+                            }">
+                            <span class="text-6xl mb-2">🏠</span>
+                            <h2 class="text-xl font-bold text-gray-800">2. A Casa Segura</h2>
+                            ${
+                              !gameState.progress.phase1
+                                ? '<div class="bg-gray-700 text-white font-bold p-1 px-3 rounded-full mt-2">BLOQUEADO</div>'
+                                : gameState.progress.phase2
+                                ? '<div class="bg-blue-500 text-white font-bold p-1 px-3 rounded-full mt-2">CONCLUÍDA ✅</div>'
+                                : '<div class="bg-green-500 text-white font-bold p-1 px-3 rounded-full mt-2">DESBLOQUEADO</div>'
+                            }
+                        </div>
+
+                        <!-- Fase 3: A Rota de Fuga (Priorização) -->
+                        <div id="phase-3" class="phase-island bg-orange-300 border-4 border-orange-500 ${
+                          !gameState.progress.phase2
+                            ? "locked"
+                            : "cursor-pointer hover:bg-orange-400"
+                        }"
+                            onclick="${
+                              gameState.progress.phase2
+                                ? "setScreen('phase3_s1', MIV_BOT_DIALOGS.f3s1_start)"
+                                : `updateMivBotSpeech(MIV_BOT_DIALOGS.phase_locked(3))`
+                            }">
+                            <span class="text-6xl mb-2">🗺️</span>
+                            <h2 class="text-xl font-bold text-gray-800">3. A Rota de Fuga</h2>
+                            ${
+                              !gameState.progress.phase2
+                                ? '<div class="bg-gray-700 text-white font-bold p-1 px-3 rounded-full mt-2">BLOQUEADO</div>'
+                                : gameState.progress.phase3
+                                ? '<div class="bg-blue-500 text-white font-bold p-1 px-3 rounded-full mt-2">CONCLUÍDA ✅</div>'
+                                : '<div class="bg-green-500 text-white font-bold p-1 px-3 rounded-full mt-2">DESBLOQUEADO</div>'
+                            }
+                        </div>
+
+                        <!-- Pódio/Resultado Final -->
+                        <div id="result-podium" class="phase-island bg-purple-300 border-4 border-purple-500 ${
+                          !gameState.progress.phase3
+                            ? "locked"
+                            : "cursor-pointer hover:bg-purple-400"
+                        }"
+                            onclick="${
+                              gameState.progress.phase3
+                                ? "setScreen('final_result', MIV_BOT_DIALOGS.final_result)"
+                                : `updateMivBotSpeech("Ops! É preciso completar todas as fases primeiro.")`
+                            }">
+                            <span class="text-6xl mb-2">🏆</span>
+                            <h2 class="text-xl font-bold text-gray-800">Resultado Final</h2>
+                            ${
+                              !gameState.progress.phase3
+                                ? '<div class="bg-gray-700 text-white font-bold p-1 px-3 rounded-full mt-2">BLOQUEADO</div>'
+                                : '<div class="bg-yellow-600 text-white font-bold p-1 px-3 rounded-full mt-2 animate-bounce">VER RESULTADO</div>'
+                            }
+                        </div>
+                    </div>
+                </div>
+            `;
+        if (
+          gameState.progress.phase1 &&
+          gameState.progress.phase2 &&
+          gameState.progress.phase3
+        ) {
+          updateMivBotSpeech("Venha ver o resultado final!");
+        } else if (gameState.progress.phase1 && !gameState.progress.phase2) {
+          updateMivBotSpeech(
+            "Parabéns pela Fase 1! Toque na Estação 'A Casa Segura' para liberar a Fase 3."
+          );
+        } else if (!gameState.progress.phase1) {
+          updateMivBotSpeech(
+            MIV_BOT_DIALOGS.phase_map +
+              "<br><br>" +
+              MIV_BOT_DIALOGS.phase_map_start
+          );
+        }
+      }
+
+      // --- Fase 1: O Aviso (Sinais) ---
+
+      function renderPhase1S1() {
+        resetQuizState();
+        const content = document.getElementById("game-content");
+        content.innerHTML = `
+                <h2 class="text-2xl font-bold mb-4 text-center text-gray-700">Fase 1: O Aviso - Situação 1: Reconhecendo o Perigo</h2>
+                <p class="text-lg mb-6 text-center text-red-600 font-semibold">"Vamos começar! Você sabe o que é um evento climático SEVERO?”</p>
+                <div id="quiz-cards" class="grid sm:grid-cols-2 lg:grid-4">
+                    ${PHASE_DATA.f1s1_cards
+                      .map(
+                        (card) => `
+                        <div id="f1s1-card-${card.id}" class="card bg-white p-4 cursor-pointer" onclick="handleF1S1Click('${card.id}')">
+                            <span class="text-5xl">${card.icon}</span>
+                            <p class="mt-2 text-center">${card.text}</p>
+                        </div>
+                    `
+                      )
+                      .join("")}
+                </div>
+                <button class="game-button mt-8 self-center" onclick="setScreen('phase1_s2', MIV_BOT_DIALOGS.f1s2_start)">Avançar</button>
+            `;
+        updateMivBotSpeech(MIV_BOT_DIALOGS.f1s1_start);
+      }
+
+      function handleF1S1Click(cardId) {
+        const cardElement = document.getElementById(`f1s1-card-${cardId}`);
+        const cardData = PHASE_DATA.f1s1_cards.find((c) => c.id === cardId);
+
+        // Trava as demais cartas após a primeira tentativa
+        document
+          .querySelectorAll("#quiz-cards .card")
+          .forEach((card) => (card.onclick = null));
+
+        if (cardData.correct) {
+          cardElement.classList.add("correct");
+          cardElement.innerHTML += '<span class="ml-2 text-3xl">✅</span>';
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f1s1_correct);
+          document.querySelector(".game-button").classList.remove("hidden");
+          gameState.score += 10;
+        } else {
+          cardElement.classList.add("wrong");
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f1s1_wrong);
+          // Permite tentar novamente re-renderizando a tela
+          setTimeout(
+            () => setScreen("phase1_s1", MIV_BOT_DIALOGS.f1s1_start),
+            1500
+          );
+        }
+      }
+
+      function renderPhase1S2() {
+        resetQuizState();
+        gameState.currentQuiz.totalQuestions = PHASE_DATA.f1s2_cards.filter(
+          (c) => c.correct
+        ).length;
+
+        const content = document.getElementById("game-content");
+        content.innerHTML = `
+                <h2 class="text-2xl font-bold mb-4 text-center text-gray-700">Fase 1: O Aviso - Situação 2: Teste de Atenção</h2>
+                <p class="text-lg mb-6 text-center text-red-600 font-semibold">"TESTE DE ATENÇÃO - Marque TODOS os sinais de alerta!"</p>
+                <div id="quiz-cards-multi" class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                    ${PHASE_DATA.f1s2_cards
+                      .map(
+                        (card) => `
+                        <div id="f1s2-card-${card.id}" class="card bg-white p-4 cursor-pointer" onclick="handleF1S2Select('${card.id}')">
+                            <span class="text-4xl">${card.icon}</span>
+                            <p class="mt-2 text-center">${card.text}</p>
+                        </div>
+                    `
+                      )
+                      .join("")}
+                </div>
+                <button id="confirm-f1s2" class="game-button mt-8" onclick="handleF1S2Confirm()">CONFIRMAR</button>
+            `;
+        updateMivBotSpeech(MIV_BOT_DIALOGS.f1s2_start);
+      }
+
+      function handleF1S2Select(cardId) {
+        const cardElement = document.getElementById(`f1s2-card-${cardId}`);
+        if (gameState.currentQuiz.selected.has(cardId)) {
+          gameState.currentQuiz.selected.delete(cardId);
+          cardElement.classList.remove("selected");
+        } else {
+          gameState.currentQuiz.selected.add(cardId);
+          cardElement.classList.add("selected");
+        }
+      }
+
+      function handleF1S2Confirm() {
+        let correctClicks = 0;
+        const correctIds = PHASE_DATA.f1s2_cards
+          .filter((c) => c.correct)
+          .map((c) => c.id);
+        let errors = false;
+
+        PHASE_DATA.f1s2_cards.forEach((card) => {
+          const isSelected = gameState.currentQuiz.selected.has(card.id);
+          const cardElement = document.getElementById(`f1s2-card-${card.id}`);
+
+          if (card.correct && isSelected) {
+            cardElement.classList.remove("selected");
+            cardElement.classList.add("correct");
+            cardElement.innerHTML += '<span class="ml-2 text-3xl">✅</span>';
+            correctClicks++;
+          } else if (!card.correct && isSelected) {
+            cardElement.classList.remove("selected");
+            cardElement.classList.add("wrong");
+            cardElement.innerHTML += '<span class="ml-2 text-3xl">❌</span>';
+            errors = true;
+          } else if (card.correct && !isSelected) {
+            // Errou por não selecionar
+            cardElement.classList.add("wrong");
+            cardElement.innerHTML += '<span class="ml-2 text-3xl">❓</span>'; // Sinaliza que deveria ter selecionado
+            errors = true;
+          }
+          cardElement.onclick = null; // Desativa cliques
+        });
+
+        document.getElementById("confirm-f1s2").remove();
+
+        const totalCorrect = correctIds.length;
+        const resultText = `Placar: ${correctClicks}/${totalCorrect} corretos!`;
+
+        if (errors || correctClicks < totalCorrect) {
+          // Se errou ou faltou algum correto
+          updateMivBotSpeech(
+            `Você acertou ${correctClicks} de ${totalCorrect}! Tente de novo para pegar o Selo de Preparação.`
+          );
+          document.getElementById(
+            "game-content"
+          ).innerHTML += `<p class="text-center mt-4 text-xl font-bold text-red-600">${resultText}</p>`;
+          document.getElementById(
+            "game-content"
+          ).innerHTML += `<button class="game-button bg-red-500 hover:bg-red-600 mt-4" onclick="setScreen('phase1_s2', MIV_BOT_DIALOGS.f1s2_start)">Tentar Novamente</button>`;
+        } else {
+          // Acertou tudo
+          gameState.score += 20;
+          gameState.progress.phase1 = true;
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f1_complete);
+          document.getElementById("game-content").innerHTML += `
+                    <p class="text-center mt-4 text-xl font-bold text-green-600">${resultText}</p>
+                    <div class="text-center mt-4 text-5xl">🏆 🎉</div>
+                    <button class="game-button bg-green-500 hover:bg-green-600 mt-8" onclick="setScreen('phase_map', MIV_BOT_DIALOGS.phase_map)">AVANÇAR PARA FASE 2</button>
+                `;
+        }
+      }
+
+      // --- Fase 2: A Casa Segura (Ações e Proteção) ---
+
+      function renderPhase2S1() {
+        gameState.backpack = []; // Reseta a mochila
+        const content = document.getElementById("game-content");
+
+        // Embaralha itens para simular "prateleiras"
+        const items = PHASE_DATA.f2s1_items.sort(() => Math.random() - 0.5);
+
+        content.innerHTML = `
+                <h2 class="text-2xl font-bold mb-4 text-center text-gray-700">Fase 2: A Casa Segura - Situação 1: Kit de Emergência</h2>
+                <div class="timer-box mb-4 mx-auto" id="timer-f2s1">60 SEGUNDOS</div>
+                <div class="flex flex-col md:flex-row gap-8 w-full justify-center">
+                    
+                    <!-- Prateleiras (Itens disponíveis) -->
+                    <div class="w-full md:w-1/2 p-4 bg-gray-100 rounded-xl shadow-inner">
+                        <h3 class="text-xl font-bold mb-3 text-center text-blue-800">Prateleira de Itens</h3>
+                        <div id="item-shelf" class="flex flex-wrap justify-center gap-3">
+                            ${items
+                              .map(
+                                (item) => `
+                                <div id="item-${item.id}" class="card bg-yellow-200 border-yellow-600 p-3 flex-col" 
+                                    onclick="handleF2S1ItemClick(${item.id})">
+                                    <span class="text-3xl">${item.icon}</span>
+                                    <p class="text-sm font-semibold">${item.text}</p>
+                                </div>
+                            `
+                              )
+                              .join("")}
+                        </div>
+                    </div>
+
+                    <!-- Mochila (Espaços) -->
+                    <div class="w-full md:w-1/3 p-4 bg-red-600 rounded-xl shadow-2xl relative">
+                        <h3 class="text-xl font-bold mb-3 text-center text-white">Mochila de Emergência (8 Itens)</h3>
+                        <div id="backpack-slots" class="flex flex-wrap justify-center p-2 bg-red-800 rounded-lg">
+                            ${Array(8)
+                              .fill(0)
+                              .map(
+                                (_, index) =>
+                                  `<div class="backpack-slot" id="slot-${index}">#${
+                                    index + 1
+                                  }</div>`
+                              )
+                              .join("")}
+                        </div>
+                        <button id="confirm-f2s1" class="game-button w-full mt-4 bg-green-500 hover:bg-green-600" onclick="handleF2S1Confirm()" disabled>Confirmar Mochila</button>
+                    </div>
+                </div>
+            `;
+        updateMivBotSpeech(MIV_BOT_DIALOGS.f2s1_start);
+        startTimer(60, handleF2S1Confirm);
+      }
+
+      function handleF2S1ItemClick(itemId) {
+        const item = PHASE_DATA.f2s1_items.find((i) => i.id === itemId);
+        const itemElement = document.getElementById(`item-${itemId}`);
+        const slots = document.getElementById("backpack-slots").children;
+
+        if (gameState.backpack.length >= 8) return; // Mochila cheia
+
+        if (item.essential) {
+          // Adicionar item essencial
+          if (!gameState.backpack.includes(itemId)) {
+            gameState.backpack.push(itemId);
+            itemElement.style.pointerEvents = "none";
+            itemElement.classList.add("bg-gray-400", "opacity-50");
+
+            // Atualiza slot visualmente
+            slots[gameState.backpack.length - 1].classList.add("filled");
+            slots[gameState.backpack.length - 1].innerHTML = `${item.icon}<br>${
+              item.text.split(" ")[0]
+            }`;
+
+            updateMivBotSpeech(`Item essencial adicionado: ${item.text}`);
+          }
+        } else {
+          // Item não essencial
+          itemElement.classList.add("wrong");
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f2s1_wrong_item);
+          setTimeout(() => itemElement.classList.remove("wrong"), 500);
+        }
+
+        if (gameState.backpack.length === 8) {
+          document.getElementById("confirm-f2s1").disabled = false;
+          updateMivBotSpeech("Mochila cheia! Confirme para verificar seu Kit!");
+        }
+      }
+
+      function handleF2S1Confirm() {
+        clearTimeout(gameState.timer);
+
+        const totalEssential = PHASE_DATA.f2s1_items.filter(
+          (i) => i.essential
+        ).length; // 8
+        const correctItems = gameState.backpack.length; // Máximo 8
+
+        // Desativa todos os cliques
+        document
+          .querySelectorAll("#item-shelf .card")
+          .forEach((card) => (card.onclick = null));
+        document.getElementById("confirm-f2s1").disabled = true;
+
+        let feedback;
+        let nextScreen = "phase2_s2";
+        let buttonText = "AVANÇAR PARA PRÓXIMA SITUAÇÃO";
+
+        if (correctItems === totalEssential) {
+          feedback = `<div class="text-center mt-4 text-2xl font-bold text-green-600">${MIV_BOT_DIALOGS.f2s1_perfect} 🎉</div>`;
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f2s1_perfect);
+          gameState.score += 30;
+        } else if (correctItems >= 5) {
+          feedback = `<div class="text-center mt-4 text-2xl font-bold text-orange-600">${MIV_BOT_DIALOGS.f2s1_almost} Você pegou ${correctItems}/8 essenciais.</div>`;
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f2s1_almost);
+        } else {
+          feedback = `<div class="text-center mt-4 text-2xl font-bold text-red-600">${MIV_BOT_DIALOGS.f2s1_fail} Você pegou apenas ${correctItems}/8 essenciais.</div>`;
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f2s1_fail);
+          nextScreen = "phase2_s1"; // Volta para tentar de novo
+          buttonText = "TENTAR NOVAMENTE";
+        }
+
+        document.getElementById("game-content").innerHTML += feedback;
+        document.getElementById(
+          "game-content"
+        ).innerHTML += `<button class="game-button w-full mt-8 bg-blue-500 hover:bg-blue-600" onclick="setScreen('${nextScreen}', MIV_BOT_DIALOGS.f2s2_start)">${buttonText}</button>`;
+      }
+
+      function renderPhase2S2() {
+        const content = document.getElementById("game-content");
+        content.innerHTML = `
+                <h2 class="text-2xl font-bold mb-4 text-center text-gray-700">Fase 2: A Casa Segura - Situação 2: Segurança Elétrica</h2>
+                <p class="text-lg mb-6 text-center text-red-600 font-semibold">"Por que é importante desligar a energia elétrica ANTES da enchente?"</p>
+                <div id="quiz-options" class="flex flex-col md:flex-row justify-center gap-6 mt-8">
+                    ${PHASE_DATA.f2s2_options
+                      .map(
+                        (option) => `
+                        <button class="game-button p-4 w-full md:w-1/3 bg-blue-500 hover:bg-blue-600" onclick="handleF2S2Click('${option.id}')">${option.text}</button>
+                    `
+                      )
+                      .join("")}
+                </div>
+            `;
+        updateMivBotSpeech(MIV_BOT_DIALOGS.f2s2_start);
+      }
+
+      function handleF2S2Click(optionId) {
+        const selectedOption = PHASE_DATA.f2s2_options.find(
+          (o) => o.id === optionId
+        );
+        const content = document.getElementById("game-content");
+
+        document.getElementById("quiz-options").style.pointerEvents = "none"; // Desativa botões
+
+        if (selectedOption.correct) {
+          gameState.progress.phase2 = true;
+          gameState.score += 10;
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f2s2_correct);
+          content.innerHTML += `
+                    <div class="text-center mt-6 p-4 bg-green-200 border-4 border-green-600 rounded-xl">
+                        <p class="text-xl font-bold text-green-800">✅ Resposta Correta!</p>
+                        <p class="mt-2 text-green-700">Água + eletricidade = PERIGO MORTAL! Sempre desligue a chave geral!</p>
+                    </div>
+                    <button class="game-button mt-8 bg-green-500 hover:bg-green-600" onclick="setScreen('phase_map', MIV_BOT_DIALOGS.f2_complete)">AVANÇAR PARA FASE 3</button>
+                `;
+        } else {
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f2s2_wrong);
+          content.innerHTML += `
+                    <div class="text-center mt-6 p-4 bg-red-200 border-4 border-red-600 rounded-xl">
+                        <p class="text-xl font-bold text-red-800">❌ Resposta Incorreta!</p>
+                        <p class="mt-2 text-red-700">Lembre-se: O foco é evitar o choque elétrico. Tente novamente!</p>
+                    </div>
+                    <button class="game-button mt-8 bg-red-500 hover:bg-red-600" onclick="setScreen('phase2_s2', MIV_BOT_DIALOGS.f2s2_start)">TENTAR NOVAMENTE</button>
+                `;
+        }
+      }
+
+      // --- Fase 3: A Rota de Fuga (Priorização) ---
+
+      function renderPhase3S1() {
+        gameState.sequence = [];
+        const correctSequence = PHASE_DATA.f3s1_sequence;
+        const shuffledCards = [...correctSequence].sort(
+          () => Math.random() - 0.5
+        );
+
+        const content = document.getElementById("game-content");
+        content.innerHTML = `
+                <h2 class="text-2xl font-bold mb-4 text-center text-gray-700">Fase 3: A Rota de Fuga - Situação 1: Sequência de Ações</h2>
+                <p class="text-lg mb-6 text-center text-red-600 font-semibold">"A CHUVA COMEÇOU FORTE! Coloque as ações NA ORDEM CERTA"</p>
+                
+                <!-- Slots Numerados -->
+                <div id="sequence-slots" class="flex justify-center gap-4 mb-8">
+                    ${Array(5)
+                      .fill(0)
+                      .map(
+                        (_, index) => `
+                        <div id="slot-f3s1-${index}" class="w-24 h-24 bg-gray-200 border-4 border-yellow-500 rounded-xl flex flex-col justify-center items-center p-1 text-sm font-bold text-gray-600">
+                            ${index + 1}º
+                        </div>
+                    `
+                      )
+                      .join("")}
+                </div>
+
+                <!-- Cards Embaralhados -->
+                <div id="sequence-cards" class="flex flex-wrap justify-center gap-4">
+                    ${shuffledCards
+                      .map(
+                        (card) => `
+                        <div id="card-f3s1-${card.id}" class="card bg-orange-300 border-orange-600 p-3 w-40 h-16 flex items-center justify-center text-center text-sm font-bold cursor-pointer" 
+                            onclick="handleF3S1Click(${card.id})">
+                            ${card.text}
+                        </div>
+                    `
+                      )
+                      .join("")}
+                </div>
+                
+                <button id="confirm-f3s1" class="game-button mt-8 bg-green-500 hover:bg-green-600" onclick="handleF3S1Confirm()" disabled>CONFIRMAR ORDEM</button>
+            `;
+        updateMivBotSpeech(MIV_BOT_DIALOGS.f3s1_start);
+      }
+
+      function handleF3S1Click(cardId) {
+        if (gameState.sequence.length >= 5) return;
+
+        const cardElement = document.getElementById(`card-f3s1-${cardId}`);
+        const slotIndex = gameState.sequence.length;
+        const slotElement = document.getElementById(`slot-f3s1-${slotIndex}`);
+        const cardText = cardElement.innerText;
+
+        gameState.sequence.push(cardId);
+
+        // Move visualmente o texto do card para o slot
+        slotElement.innerHTML = `<span class="text-lg font-bold">${
+          slotIndex + 1
+        }º</span><br><span class="text-xs">${cardText}</span>`;
+        slotElement.classList.add("bg-yellow-100");
+
+        cardElement.style.visibility = "hidden";
+        cardElement.style.pointerEvents = "none";
+
+        if (gameState.sequence.length === 5) {
+          document.getElementById("confirm-f3s1").disabled = false;
+        }
+      }
+
+      function handleF3S1Confirm() {
+        const correctOrderIds = PHASE_DATA.f3s1_sequence.map((c) => c.id);
+        const isCorrect = gameState.sequence.every(
+          (id, index) => id === correctOrderIds[index]
+        );
+
+        document.getElementById("confirm-f3s1").remove();
+
+        if (isCorrect) {
+          gameState.score += 20;
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f3s1_correct);
+          document.getElementById("game-content").innerHTML += `
+                    <div class="text-center mt-6 p-4 bg-green-200 border-4 border-green-600 rounded-xl">
+                        <p class="text-xl font-bold text-green-800">✅ Sequência Perfeita!</p>
+                    </div>
+                    <button class="game-button mt-8 bg-blue-500 hover:bg-blue-600" onclick="setScreen('phase3_s2', MIV_BOT_DIALOGS.f3s2_start)">PRÓXIMA SITUAÇÃO</button>
+                `;
+        } else {
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f3s1_wrong);
+          document.getElementById("game-content").innerHTML += `
+                    <div class="text-center mt-6 p-4 bg-red-200 border-4 border-red-600 rounded-xl">
+                        <p class="text-xl font-bold text-red-800">❌ Sequência Incorreta!</p>
+                        <p class="mt-2 text-red-700">Ordem Correta: 1º Avisar, 2º Pegar Kit, 3º Subir Objetos, 4º Monitorar Infos, 5º Sair.</p>
+                    </div>
+                    <button class="game-button mt-8 bg-red-500 hover:bg-red-600" onclick="setScreen('phase3_s1', MIV_BOT_DIALOGS.f3s1_start)">TENTAR NOVAMENTE</button>
+                `;
+        }
+      }
+
+      function renderPhase3S2() {
+        const content = document.getElementById("game-content");
+        content.innerHTML = `
+                <h2 class="text-2xl font-bold mb-4 text-center text-gray-700">Fase 3: A Rota de Fuga - Situação 2: Decisão Final</h2>
+                <div class="timer-box mb-6 mx-auto" id="timer-f3s2">10 SEGUNDOS</div>
+                <p class="text-lg mb-6 text-center text-red-600 font-semibold">"A ÁGUA ESTÁ SUBINDO RÁPIDO! Você só tem tempo para UMA coisa! ESCOLHA!"</p>
+                <div id="quick-action-buttons" class="flex flex-col md:flex-row justify-center gap-6 mt-8">
+                    ${PHASE_DATA.f3s2_options
+                      .map(
+                        (option) => `
+                        <button id="f3s2-btn-${option.id}" class="game-button p-4 w-full md:w-1/3 bg-red-500 hover:bg-red-600 animate-pulse" 
+                            onclick="handleF3S2Click('${option.id}')">${option.text}</button>
+                    `
+                      )
+                      .join("")}
+                </div>
+            `;
+        updateMivBotSpeech(MIV_BOT_DIALOGS.f3s2_start);
+        startTimer(10, () => handleF3S2Timeout());
+      }
+
+      function handleF3S2Click(optionId) {
+        clearTimeout(gameState.timer);
+        const content = document.getElementById("game-content");
+        const isCorrect = optionId === "b";
+
+        document.getElementById("quick-action-buttons").style.pointerEvents =
+          "none";
+
+        if (isCorrect) {
+          gameState.progress.phase3 = true;
+          gameState.score += 30;
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f3s2_correct);
+          content.innerHTML += `
+                    <div class="text-center mt-6 p-4 bg-green-200 border-4 border-green-600 rounded-xl">
+                        <p class="text-xl font-bold text-green-800">✅ DECISÃO PERFEITA!</p>
+                        <p class="mt-2 text-green-700">Objetos podem ser substituídos, sua VIDA não!</p>
+                    </div>
+                    <button class="game-button mt-8 bg-yellow-600 hover:bg-yellow-700" onclick="setScreen('phase_map', 'Venha ver o resultado final!')">VER RESULTADO FINAL</button>
+                `;
+        } else {
+          updateMivBotSpeech(MIV_BOT_DIALOGS.f3s2_wrong);
+          content.innerHTML += `
+                    <div class="text-center mt-6 p-4 bg-yellow-200 border-4 border-yellow-600 rounded-xl">
+                        <p class="text-xl font-bold text-yellow-800">⚠️ Por Pouco!</p>
+                        <p class="mt-2 text-yellow-700">Lembre-se: VIDA em primeiro lugar, SEMPRE! Você foi resgatado, mas perdeu tempo valioso.</p>
+                    </div>
+                    <button class="game-button mt-8 bg-red-500 hover:bg-red-600" onclick="setScreen('phase3_s2', MIV_BOT_DIALOGS.f3s2_start)">TENTAR NOVAMENTE</button>
+                `;
+        }
+      }
+
+      function handleF3S2Timeout() {
+        const content = document.getElementById("game-content");
+
+        document.getElementById("quick-action-buttons").style.pointerEvents =
+          "none";
+        document.getElementById("timer-f3s2").textContent = "TEMPO ESGOTADO!";
+
+        updateMivBotSpeech(MIV_BOT_DIALOGS.f3s2_timeout);
+        content.innerHTML += `
+                <div class="text-center mt-6 p-4 bg-red-200 border-4 border-red-600 rounded-xl">
+                    <p class="text-xl font-bold text-red-800">❌ GAME OVER (Não)</p>
+                    <p class="mt-2 text-red-700">Você perdeu tempo e a água subiu. Tente de novo e aja rápido!</p>
+                </div>
+                <button class="game-button mt-8 bg-red-500 hover:bg-red-600" onclick="setScreen('phase3_s2', MIV_BOT_DIALOGS.f3s2_start)">TENTAR NOVAMENTE</button>
+            `;
+      }
+
+      // --- Resultado Final ---
+
+      function renderFinalResult() {
+        const content = document.getElementById("game-content");
+        content.innerHTML = `
+                <h2 class="game-title text-green-600">RESULTADO FINAL: MIVA PRO!</h2>
+                <div class="text-center p-8 bg-white rounded-2xl shadow-xl border-4 border-yellow-500">
+                    <div class="relative inline-block">
+                        <!-- Simulação de Pódio -->
+                        <div class="w-48 h-20 bg-yellow-700 mx-auto rounded-t-xl shadow-inner"></div>
+                        <div class="w-64 h-12 bg-yellow-500 mx-auto rounded-b-xl shadow-lg"></div>
+                        <!-- Bandeira Dourada (MIVA-PRO) -->
+                        <div class="absolute inset-x-0 top-[-100px] flex justify-center items-end" style="height: 150px;">
+                            <div class="w-2 h-full bg-gray-800"></div>
+                            <div class="w-32 h-20 bg-yellow-400 absolute top-0 right-1/2 transform translate-x-1/2 shadow-xl flex items-center justify-center text-xl font-bold text-red-700 border-2 border-yellow-700 animate-in fade-in-0 duration-1000">
+                                MIVA-PRO
+                            </div>
+                        </div>
+                    </div>
+                    <div class="text-7xl mt-12 mb-4">🎉🏆🌟</div>
+                    <p class="text-2xl font-semibold text-gray-700">Parabéns, Agente MIVA PRO!</p>
+                    <p class="mt-4 text-lg text-gray-600">Você dominou todos os Primeiros Passos e está pronto para proteger você e sua família. Sua preparação é nosso maior legado!</p>
+                </div>
+                <button class="game-button mt-8 bg-blue-500 hover:bg-blue-600" onclick="setScreen('main_map')">VOLTAR AO UNIVERSO MIVA</button>
+            `;
+        updateMivBotSpeech(MIV_BOT_DIALOGS.final_result);
+      }
+
+      // --- Funções de Mecânica de Jogo ---
+
+      function startTimer(duration, onTimeout) {
+        let timerElement = document.getElementById(
+          `timer-f${gameState.currentScreen.charAt(
+            5
+          )}s${gameState.currentScreen.charAt(7)}`
+        );
+        if (!timerElement) return;
+
+        gameState.timeRemaining = duration;
+        timerElement.textContent = `${gameState.timeRemaining} SEGUNDOS`;
+
+        gameState.timer = setInterval(() => {
+          gameState.timeRemaining--;
+          timerElement.textContent = `${gameState.timeRemaining} SEGUNDOS`;
+
+          if (gameState.timeRemaining <= 0) {
+            clearInterval(gameState.timer);
+            onTimeout();
+          }
+        }, 1000);
+      }
+
+      // --- Função Principal de Renderização ---
+
+      function renderGame() {
+        const screen = gameState.currentScreen;
+        document
+          .getElementById("miv-bot-speech-area")
+          .classList.remove("hidden");
+
+        switch (screen) {
+          case "main_map":
+            renderMainMap();
+            break;
+          case "phase_map":
+            renderPhaseMap();
+            break;
+          case "phase1_s1":
+            renderPhase1S1();
+            break;
+          case "phase1_s2":
+            renderPhase1S2();
+            break;
+          case "phase2_s1":
+            renderPhase2S1();
+            break;
+          case "phase2_s2":
+            renderPhase2S2();
+            break;
+          case "phase3_s1":
+            renderPhase3S1();
+            break;
+          case "phase3_s2":
+            renderPhase3S2();
+            break;
+          case "final_result":
+            renderFinalResult();
+            break;
+          default:
+            setScreen("main_map");
+        }
+      }
+
+      // Inicializa o jogo ao carregar a página
+      window.onload = function () {
+        // Garante que o MIV-Bot apareça.
+        document
+          .getElementById("miv-bot-speech-area")
+          .classList.remove("hidden");
+        renderGame();
+      };
+    </script>
+  </body>
+</html>
